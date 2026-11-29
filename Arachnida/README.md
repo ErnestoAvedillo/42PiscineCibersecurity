@@ -15,8 +15,10 @@ Extensiones soportadas por ambos: `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`.
 
 ## Requisitos
 
-- Python 3.10 o superior
+- [`uv`](https://docs.astral.sh/uv/) (recomendado) o Python 3.14 con `pip`
 - Librerías: [`requests`](https://pypi.org/project/requests/) y [`Pillow`](https://pypi.org/project/pillow/)
+
+Las dependencias y la versión de Python están declaradas en `pyproject.toml`; `uv.lock` fija las versiones exactas.
 
 ## Instalación
 
@@ -24,14 +26,40 @@ Extensiones soportadas por ambos: `.jpg`, `.jpeg`, `.png`, `.gif`, `.bmp`.
 git clone <url-del-repositorio> arachnida
 cd arachnida
 
-# (Opcional, recomendado) entorno virtual
-python3 -m venv .venv
-source .venv/bin/activate
-
-pip install requests Pillow
-
 # Los dos programas deben ser ejecutables
 chmod +x spider scorpion
+```
+
+### Opción A: con uv (recomendada)
+
+```bash
+# Crea .venv, descarga Python 3.14 si hace falta e instala requests y Pillow
+uv sync
+
+# Activa el entorno para usar ./spider y ./scorpion directamente
+source .venv/bin/activate
+```
+
+Sin activar el entorno, también se pueden ejecutar con `uv run`:
+
+```bash
+uv run ./spider https://example.com
+uv run ./scorpion data/*
+```
+
+### Opción B: con pip
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install requests Pillow
+```
+
+Los scripts usan `uv` en su primera línea (`#!/usr/bin/env -S uv run --script`), así que sin uv hay que ejecutarlos con el intérprete de forma explícita:
+
+```bash
+python3 spider https://example.com
+python3 scorpion data/*
 ```
 
 ---
@@ -128,19 +156,22 @@ Los valores binarios que no son texto (por ejemplo `MakerNote`) se muestran como
 ```
 Verified image: data/foto.jpg
 Basic image information:
-  Created     : not available on this system
-  Modified    : 2017-04-27 12:30:30
-  Accessed    : 2026-11-28 17:16:24
-  Format      : JPEG
-  Dimensions  : 3264 x 1836 px
-  Color mode  : RGB
-  Frames      : 1
+  Created   :not available on this system
+  Modified  :2017-04-27 12:30:30
+  Accessed  :2026-11-28 17:16:24
+  Format    :JPEG
+  Dimensions:3264 x 1836 px
+  Color mode:RGB
+  Frames    :1
+Printing metadata for data/foto.jpg...
+  dpi: (72, 72)
 ...
 EXIF data:
   Make: SAMSUNG
   Model: SM-G531F
   DateTimeOriginal: 2017:04:27 12:30:29
   MakerNote: <binary data, 110 bytes>
+GPS data:
   Location: not available
 =====END OF FILE DETAILS=====
 ```
@@ -174,6 +205,8 @@ Cada fichero se procesa de forma independiente; un error en uno no detiene el re
 ├── get_links.py    # Separa enlaces en imágenes y páginas
 ├── my_parser.py    # Parser HTML que extrae <img src> y <a href>
 ├── scorpion        # Programa 2: análisis de metadatos
+├── pyproject.toml  # Dependencias y versión de Python (uv)
+├── uv.lock         # Versiones exactas de las dependencias
 └── README.md
 ```
 

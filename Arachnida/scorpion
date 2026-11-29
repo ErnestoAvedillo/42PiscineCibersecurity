@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["pillow"]
+# ///
 """
 extracts and prints all metadata from given images.
 """
@@ -151,7 +155,7 @@ def main(file):
                 print_metadata(img, filepath)
                 print_exif(img)
             print("=====END OF FILE DETAILS=====")
-        except (IOError, SyntaxError) as e:
+        except Exception as e:
             print(f"Failed to verify image: {filepath} ({e})")
     else:
         print(f"Unsupported file type: {file}")

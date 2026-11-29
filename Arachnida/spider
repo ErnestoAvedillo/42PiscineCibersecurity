@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["requests"]
+# ///
 """
 Arachnida Spider: recursive image downloader.
 """
@@ -131,6 +135,9 @@ def main():
         if result is None:
             continue
         html_content, final_url = result
+        if current_depth == 0:
+            # Update domain if redirected
+            domain = urlparse(final_url).netloc
         new_images, new_pages = split_links(html_content, final_url)
         print(f"Found new images: {new_images}")
         images.update(new_images)
