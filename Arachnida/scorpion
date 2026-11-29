@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""
+extracts and prints all metadata from given images.
+"""
+from PIL.ExifTags import TAGS, IFD, GPSTAGS
+from datetime import datetime
+import os
+import io
+from PIL import Image, ImageCms
+#
+#  Cabeceras de 8 bytes que usan UserComment, GPSProcessingMethod...
+EXIF_CHARSETS = {
+    b"ASCII\x00\x00\x00": "ascii",
+    b"UNICODE\x00": "utf-16",
+    b"JIS\x00\x00\x00\x00\x00": "shift_jis",
+    b"\x00\x00\x00\x00\x00\x00\x00\x00": "ascii",   # codificación sin definir
+}
+
+
+def describe_icc(data):
+    """Devuelve el nombre del perfil de color ICC."""
+    try:
+        profile = ImageCms.ImageCmsProfile(io.BytesIO(data))
+        return ImageCms.getProfileDescription(profile).strip()
+    except (OSError, ImageCms.PyCMSError):
+        return f"<invalid ICC profile, {len(data)} bytes>"
+
+
+def gps_to_decimal(dms, ref):
+    degrees, minutes, seconds = (float(x) for x in dms)
+    decimal = degrees + minutes / 60 + seconds / 3600
+    # Sur y Oeste son negativos
+    return -decimal if ref in ("S", "W") else decimal
+
+
+MAX_INLINE_BYTES = 16   # binarios más cortos se muestran byte a byte
+
+
+def format_value(value):
+    """Convierte un valor de metadatos en texto legible."""
+    if isinstance(value, bytes):
+        # 0. Texto EXIF con cabecera de codificación (8 bytes + texto)
+        if len(value) > 8 and value[:8] in EXIF_CHARSETS:
+            text = value[8:].decode(EXIF_CHARSETS[value[:8]], errors="replace")
+            text = text.strip("\x00 ")
+            return text if text else "<empty>"
+        # 1. Si es texto legible: b'0220' -> "0220"
+        try:
+            text = value.decode("ascii").strip("\x00 ")
+            if text and text.isprintable():
+                return text
+        except UnicodeDecodeError:
+            pass
+        # 2. Si es corto: cada byte es un número -> "2 2 0 0"
+        if len(value) <= MAX_INLINE_BYTES:
+            return ".".join(str(b) for b in value)
+        # 3. Si es largo (MakerNote, icc_profile...): solo el tamaño
+        return f"<binary data, {len(value)} bytes>"
+    return value
+
+
+def format_date(value):
+    try:
+        return datetime.fromtimestamp(value).strftime("%Y-%m-%d %H:%M:%S")
+    except (ValueError, TypeError):
+        return value
+
+
+def print_metadata(img, filepath):
+    metadata = img.info
+    print(f"Printing metadata for {filepath}...")
+    if not metadata:
+        print(f"No metadata found for {filepath}")
+        return
+    for key, value in metadata.items():
+        if key == "exif":
+            continue
+        if key == "icc_profile":
+            value = describe_icc(value)
+        else:
+            value = format_value(value)
+        print(f"  {key}: {value}")
+
+
+def print_basic_info(img):
+    print("Basic image information:")
+    info = os.stat(img.filename)
+    # st_birthtime solo existe en algunos sistemas (macOS, Windows...)
+    birth = getattr(info, "st_birthtime", None)
+    if birth is not None:
+        print(f"  Created   :{format_date(birth)}")
+    else:
+        print("  Created   :not available on this system")
+    print(f"  Modified  :{format_date(info.st_mtime)}")
+    print(f"  Accessed  :{format_date(info.st_atime)}")
+    print(f"  Format    :{img.format}")
+    print(f"  Dimensions:{img.size[0]} x {img.size[1]} px")
+    print(f"  Color mode:{img.mode}")
+    print(f"  Frames    :{getattr(img, 'n_frames', 1)}")
+
+
+def print_exif(img):
+    exif_data = img.getexif()
+    if not exif_data:
+        print("No EXIF data found")
+        return
+    # Bloque principal
+    print("EXIF data:")
+    for tag_id, value in exif_data.items():
+        if tag_id in (IFD.Exif, IFD.GPSInfo):
+            continue
+        value = format_value(value)
+        print(f"  {TAGS.get(tag_id, tag_id)}: {value}")
+
+    # Sub-bloque Exif (fecha original, cámara, exposición...)
+    for tag_id, value in exif_data.get_ifd(IFD.Exif).items():
+        value = format_value(value)
+        print(f"  {TAGS.get(tag_id, tag_id)}: {value}")
+
+    # Sub-bloque GPS (usa GPSTAGS, no TAGS)
+    print("GPS data:")
+    gps = exif_data.get_ifd(IFD.GPSInfo)
+    for tag_id, value in gps.items():
+        print(f"  {GPSTAGS.get(tag_id, tag_id)}: {format_value(value)}")
+    if 2 in gps and 4 in gps:
+        try:
+            lat = gps_to_decimal(gps[2], gps.get(1, "N"))
+            lon = gps_to_decimal(gps[4], gps.get(3, "E"))
+            print(f"  Location: {lat:.6f}, {lon:.6f}")
+            print(f"  Map: https://maps.google.com/?q={lat:.6f},{lon:.6f}")
+        except Exception as e:
+            print(f"  Failed to parse GPS data: {e}")
+    else:
+        print("  Location: not available")
+
+
+def main(file):
+    if not os.path.exists(file):
+        print(f"File does not exist: {file}")
+        return
+
+    if file.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".bmp")):
+        filepath = file
+        try:
+            with Image.open(filepath) as img:
+                # Verify that it is, in fact, an image
+                img.verify()
+            print(f"Verified image: {filepath}")
+            with Image.open(filepath) as img:
+                print_basic_info(img)
+                print_metadata(img, filepath)
+                print_exif(img)
+            print("=====END OF FILE DETAILS=====")
+        except (IOError, SyntaxError) as e:
+            print(f"Failed to verify image: {filepath} ({e})")
+    else:
+        print(f"Unsupported file type: {file}")
+
+
+if __name__ == "__main__":
+    import sys
+    if len(sys.argv) < 2:
+        print("Usage: scorpion FILE1 [FILE2 ...]")
+        exit(1)
+    for file in sys.argv[1:]:
+        main(file)

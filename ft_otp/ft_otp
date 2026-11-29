@@ -1,0 +1,127 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = ["cryptography"]
+# ///
+"""
+Program that implements one-time passwords.
+The program must use the HOTP algorithm (RFC 4226).
+"""
+import time
+import argparse
+import hmac
+import hashlib
+from cryptography.fernet import Fernet, InvalidToken
+import sys
+
+KEY_FILE = "ft_otp.key"
+MASTER_FILE = ".ft_otp.master"
+
+
+def error(msg):
+    print(f"./ft_otp: error: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def get_fernet():
+    # Load the master key used to encrypt/decrypt the secret,
+    # creating it the first time
+    try:
+        with open(MASTER_FILE, "rb") as f:
+            master = f.read()
+    except FileNotFoundError:
+        master = Fernet.generate_key()
+        with open(MASTER_FILE, "wb") as f:
+            f.write(master)
+    return Fernet(master)
+
+
+class HOTP:
+    def __init__(self, file_hex=None, file_key=None):
+        # Ensure that exactly one of file_hex or file_key is provided
+        if (file_hex is None) == (file_key is None):
+            raise ValueError("Give exactly one of file_hex or file_key")
+        if file_hex is not None:
+            self.secret = self.check_hex_file(file_hex)
+            self.save_key()
+        else:
+            self.key = self.read_key_file(file_key)
+            self.generate_otp()
+
+    def check_hex_file(self, filename):
+        if not filename.endswith(".hex"):
+            error("Shared secret file must be a"
+                  " hexadecimal file (.hex)")
+        try:
+            with open(filename, "r") as f:
+                content = f.read().strip()
+        except OSError as e:
+            error(f"cannot read {filename}: {e.strerror}")
+        if not all(c in "0123456789abcdefABCDEF" for c in content):
+            error("Shared secret file must contain only"
+                  " hexadecimal characters")
+        if len(content) < 64 or len(content) % 2:
+            error("key must be 64 hexadecimal characters.")
+        return content
+
+    def save_key(self, filename=KEY_FILE):
+        try:
+            token = get_fernet().encrypt(self.secret.encode())
+            with open(filename, "wb") as f:
+                f.write(token)
+            print(f"Key was successfully saved in {filename}.")
+        except Exception as e:
+            error(f"Failed to save key to {filename}: {e}")
+
+    def read_key_file(self, filename):
+        if not filename.endswith(".key"):
+            error("Encrypted secret file must have a .key extension")
+        try:
+            with open(filename, "r") as f:
+                content = f.read().strip()
+        except OSError as e:
+            error(f"cannot read {filename}: {e.strerror}")
+        if not content:
+            error(f"Encrypted secret file is empty: {filename}")
+        try:
+            return get_fernet().decrypt(content.encode()).decode()
+        except InvalidToken:
+            error(f"Could not decrypt {filename}")
+
+    def generate_otp(self):
+        T1 = time.time()
+        T = int(T1 // 30)  # HOTP time step (30 seconds)
+        # Generate HMAC-SHA1 hash using the self.key and counter
+        hmac_hash = hmac.new(bytes.fromhex(self.key),
+                             T.to_bytes(8, byteorder="big"),
+                             hashlib.sha1).digest()
+        # Dynamic truncation to extract a 4-byte string
+        offset = hmac_hash[-1] & 0x0F
+        # Extract 4 bytes starting from the offset
+        code = (int.from_bytes(hmac_hash[offset:offset+4],
+                               byteorder="big") & 0x7FFFFFFF) % 1000000
+        print(f"{code:06d}")
+        return code
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="./ft_otp",
+                                     description="HOTP One-Time Password"
+                                     " Generator")
+    group = parser.add_mutually_exclusive_group(required=True)
+
+    group.add_argument("-g",
+                       metavar="HEX_FILE",
+                       help="Hexadecimal file containing the shared secret"
+                            " for HOTP")
+    group.add_argument("-k",
+                       metavar="KEY_FILE",
+                       help="Filename containing the encrypted secret HOTP"
+                            " to create the one-time password")
+    args = parser.parse_args()
+    HOTP(args.g, args.k)
+    return
+
+
+if __name__ == "__main__":
+    main()

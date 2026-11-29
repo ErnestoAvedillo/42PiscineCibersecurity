@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""
+Arachnida Spider: recursive image downloader.
+"""
+import argparse
+from collections import deque
+import os
+from urllib.parse import urlparse, unquote
+import requests
+from request_url import request_url
+from get_links import split_links
+
+# --- Security limits ---
+MAX_IMAGE_SIZE = 10 * 1024 * 1024    # 10 MB per image
+
+
+def download_image(image, path):
+    """Download an image and save it to 'path'.
+    If it fails, warn and continue.
+    Parameters:
+        image (str): URL of the image to download.
+        path (str): Directory to save the image.
+    """
+    # quita ?query de la URL y convierte %20 en espacio, %C3%B3 en "ó", etc.
+    name = os.path.basename(unquote(urlparse(image).path))
+    image_path = os.path.join(path, name)
+
+    # Si ya existe un fichero con ese nombre,
+    # añade _1, _2... para no sobrescribirlo
+    base, ext = os.path.splitext(image_path)
+    counter = 1
+    while os.path.exists(image_path):
+        image_path = f"{base}_{counter}{ext}"
+        counter += 1
+
+    try:
+        # stream=True: no descarga todo de golpe a memoria,
+        # sino a trozos, para poder cortar si pasa de MAX_IMAGE_SIZE
+        with requests.get(image, timeout=10, stream=True) as response:
+            if response.status_code != 200:
+                print(f"Failed to download image: {image} "
+                      f"({response.status_code})")
+                return
+            # Si la cabecera falta o está mal ("abc"), se ignora:
+            # el bucle de abajo ya controla el tamaño
+            try:
+                size = int(response.headers.get("Content-Length", ""))
+            except ValueError:
+                size = None
+            # Si el servidor dice el tamaño de antemano, lo comprobamos ya
+            if size is not None and size > MAX_IMAGE_SIZE:
+                print(f"Skipped (too big): {image}")
+                return
+            # Si no lo dice, contamos mientras descargamos
+            data = b""
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                data += chunk
+                if len(data) > MAX_IMAGE_SIZE:
+                    print(f"Skipped (too big): {image}")
+                    return
+    except requests.RequestException as e:
+        print(f"Failed to download image: {image} ({e})")
+        return
+    with open(image_path, "wb") as f:
+        f.write(data)
+    print(f"Saved: {image_path}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Arachnida Spider")
+    parser.add_argument("-r",
+                        action="store_true",
+                        help="Download recursively from all links in the URL")
+    parser.add_argument("-l",
+                        type=int,
+                        default=None,
+                        help="Max depth for recursive download (default 5)")
+    parser.add_argument("-p",
+                        default="./data/",
+                        help="Path to save images (default ./data/)")
+    parser.add_argument("url",
+                        help="URL to crawl")
+    args = parser.parse_args()
+
+    # --- Argument validation ---
+    if (not args.url.startswith("http://")
+       and not args.url.startswith("https://")):
+        print("Error: URL must start with http:// or https://")
+        exit(1)
+    if args.l is not None and not args.r:
+        print("Error: -l requires -r")
+        exit(1)
+    if args.l is not None and args.l < 0:
+        print("Error: -l must be >= 0")
+        exit(1)
+
+    # Without -r, only the specified page is checked (depth 0).
+    # With -r, -l is used, or 5 if not specified.
+    if args.r:
+        max_depth = args.l if args.l is not None else 5
+    else:
+        max_depth = 0
+
+    try:
+        os.makedirs(args.p, exist_ok=True)
+    except OSError as e:
+        print(f"Failed to create directory: {args.p} ({e})")
+        exit(1)
+    print(f"Crawling URL: {args.url}")
+    print(f"Maximum depth: {max_depth}")
+    print(f"Saving images to: {args.p}")
+
+    # Only follow links from the same domain as the initial URL.
+    # Without this, the program jumps to GitHub, PyPI... and never finishes.
+    domain = urlparse(args.url).netloc
+
+    # --- Level-order traversal ---
+    # The queue stores pairs (url, depth).
+    queue = deque([(args.url, 0)])
+    # A set is used to remove URLs already visited from the list.
+    visited = set()
+    images = set()
+    while queue:
+        url, current_depth = queue.popleft()
+        if current_depth > max_depth:
+            continue
+        if url in visited:
+            continue
+        visited.add(url)
+        result = request_url(url)
+        if result is None:
+            continue
+        html_content, final_url = result
+        new_images, new_pages = split_links(html_content, final_url)
+        print(f"Found new images: {new_images}")
+        images.update(new_images)
+        for page in new_pages:
+            if page not in visited and urlparse(page).netloc == domain:
+                queue.append((page, current_depth + 1))
+
+    # --- Image download ---
+    for image in images:
+        print(f"Downloading image: {image}")
+        download_image(image, args.p)
+
+    print(f"Pages visited: {len(visited)}")
+    print(f"Images found: {len(images)}")
+
+
+if __name__ == "__main__":
+    main()
