@@ -1,0 +1,10 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: config/Dockerfile
+    volumes:
+      - tor_data:/var/lib/tor/ft_onion
+
+volumes:
+  tor_data:

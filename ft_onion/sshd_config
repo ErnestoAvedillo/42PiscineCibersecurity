@@ -1,0 +1,7 @@
+Port 4242
+ListenAddress 127.0.0.1:4242
+
+PermitRootLogin no
+MaxAuthTries 3
+LoginGraceTime 30
+PermitEmptyPasswords no
