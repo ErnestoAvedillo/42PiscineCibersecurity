@@ -1,0 +1,191 @@
+objdump -s -j .rodata level2
+
+level2:     file format elf32-i386
+
+Contents of section .rodata:
+ 2000 03000000 01000200 4e6f7065 2e004969  ........Nope..Ii
+ 2010 69207361 706f7265 73206372 65736369  i sapores cresci
+ 2020 74207265 69206861 62657475 72206469  t rei habetur di
+ 2030 73707574 6f2e2041 6e206162 20697374  sputo. An ab ist
+
+...
+      0 1 2 3  4 5 6 7  8 9 a b  c d e f
+2d00 20657868 6962656e 74757220 7375622e   exhibentur sub.
+2d10 00476f6f 64206a6f 622e0050 6c656173  .Good job..Pleas
+2d20 6520656e 74657220 6b65793a 20002532  e enter key: .%2
+2d30 33730064 656c6162 65726500 49696920  3s.delabere.Iii 
+...
+      0 1 2 3  4 5 6 7  8 9 a b  c d e f
+4750 20200047 6f6f6420 6a6f622e 2000506c    .Good job. .Pl
+4760 65617365 20656e74 72657220 6b65793a  ease entrer key:
+4770 20002532 33732e20 0064656c 61626572   .%23s. .delaber
+4780 652e2000 25732c20 00496969 20736170  e. .%s, .Iii sap
+... 
+
+
+dissasembly result
+   0x000012d0 <+0>:     push   ebp
+   0x000012d1 <+1>:     mov    ebp,esp
+   0x000012d3 <+3>:     push   ebx
+   0x000012d4 <+4>:     sub    esp,0x54 -->reservo 54 bytes para la las variables
+   0x000012d7 <+7>:     call   0x12dc <main+12>
+   0x000012dc <+12>:	pop    ebx  --> recupero la dirección de esta finción
+   0x000012dd <+13>:	add    ebx,0x5d24 --> la dirección del GOT es 7000
+   0x000012e3 <+19>:	mov    DWORD PTR [ebp-0x40],ebx --> guardo la bse del GOT a una distancia correspondiente a la suma de las longitudes de las variables definidas
+   0x000012e6 <+22>:	mov    DWORD PTR [ebp-0x8],0x0 --> inincializo un inetger
+   0x000012ed <+29>:	lea    eax,[ebx-0x42e5] --> guardo la posición del texto con puntero 2D1B
+   0x000012f3 <+35>:	mov    DWORD PTR [esp],eax -->Lo guardo en esp
+   0x000012f6 <+38>:	call   0x1060 <printf@plt> -->lo imprimo 
+   0x000012fb <+43>:	mov    ebx,DWORD PTR [ebp-0x40] -->igual que antes, recupero el origen del GOT
+   0x000012fe <+46>:	lea    eax,[ebp-0x35] --> inicio de la variable de entrada 
+   0x00001301 <+49>:	lea    ecx,[ebx-0x42d2] -->guardo el inicio de %23s (2D2E)
+   0x00001307 <+55>:	mov    DWORD PTR [esp],ecx --> guardo ecx en esp
+   0x0000130a <+58>:	mov    DWORD PTR [esp+0x4],eax -->guardo eax en esp+4 (es decir esp movido los bytes de %23s)
+   0x0000130e <+62>:	call   0x10c0 <__isoc99_scanf@plt> --> ejecuto scanf
+   0x00001313 <+67>:	mov    DWORD PTR [ebp-0xc],eax --> recupero el valor devuelto por el programa scanf (nº Valores introducidos)
+   0x00001316 <+70>:	mov    eax,0x1 -->numero de valores que espero recibir es 1
+   0x0000131b <+75>:	cmp    eax,DWORD PTR [ebp-0xc] --> comparo lo devuelto por scanf con eax = 1 
+   0x0000131e <+78>:	je     0x132c <main+92> -->si es 1 ve a 132c
+   0x00001324 <+84>:	mov    ebx,DWORD PTR [ebp-0x40] --> Si es cero o -1 guarda GOT
+   0x00001327 <+87>:	call   0x1220 <no> --> Llama a no que imprime Nope y sale del programa
+   0x0000132c <+92>:	movsx  ecx,BYTE PTR [ebp-0x34] --> lee el segundo byte de la cadena entrada
+   0x00001330 <+96>:	mov    eax,0x30 --> carga el caracter "0" en eax
+   0x00001335 <+101>:	cmp    eax,ecx -->compara el eax ecx 
+   0x00001337 <+103>:	je     0x1345 <main+117> -->si son iguales salta a main+117
+   0x0000133d <+109>:	mov    ebx,DWORD PTR [ebp-0x40] -->guarda laposición GOT
+   0x00001340 <+112>:	call   0x1220 <no> -->Sale del programa
+   0x00001345 <+117>:	movsx  ecx,BYTE PTR [ebp-0x35]-->recupera el primer carácter del string
+   0x00001349 <+121>:	mov    eax,0x30 -->carga el carácter "0" en eax
+   0x0000134e <+126>:	cmp    eax,ecx -->compara 
+   0x00001350 <+128>:	je     0x135e <main+142> --> si son iguales salta a main+142
+   0x00001356 <+134>:	mov    ebx,DWORD PTR [ebp-0x40] --> son diferentes. Cargael GOT
+   0x00001359 <+137>:	call   0x1220 <no> --> sal del programa
+   0x0000135e <+142>:	mov    ebx,DWORD PTR [ebp-0x40] -->Carga la tabla del GOT
+   0x00001361 <+145>:	mov    eax,DWORD PTR [ebx-0xc] --> indica la salida (stdin) que se encuentra en GOT 7000-0xC
+   0x00001367 <+151>:	mov    eax,DWORD PTR [eax] -->desreferencia eax
+   0x00001369 <+153>:	mov    ecx,DWORD PTR [ebx-0xc] -->guarda de nuevo stdin en ecx para borrarlo en +173 no entiendo por qué?
+   0x0000136f <+159>:	mov    DWORD PTR [esp],eax --> carga eax (stdout) para fflush
+   0x00001372 <+162>:	call   0x1070 <fflush@plt> --> fuerza la impresión 
+   0x00001377 <+167>:	mov    ebx,DWORD PTR [ebp-0x40] -->carga la tabla del GOT
+   0x0000137a <+170>:	lea    eax,[ebp-0x1d] --> carga la posición de la segunda variable
+   0x0000137d <+173>:	xor    ecx,ecx --> ecx =0
+   0x0000137f <+175>:	mov    DWORD PTR [esp],eax --> la segunda variable es un str de 12 bytes
+   0x00001382 <+178>:	mov    DWORD PTR [esp+0x4],0x0 --> pone a 0 los siguientes 4
+   0x0000138a <+186>:	mov    DWORD PTR [esp+0x8],0x9 --> = 9 los siguientes 4
+   0x00001392 <+194>:	call   0x10b0 <memset@plt> -pone a cero los siguientes 9 bytes de [ebp-0x1d]
+   0x00001397 <+199>:	mov    BYTE PTR [ebp-0x1d],0x64 -->le asigna la letra "d" al byte 0 de epb-0x1d
+   0x0000139b <+203>:	mov    BYTE PTR [ebp-0x36],0x0 -->letra = 1
+   0x0000139f <+207>:	mov    DWORD PTR [ebp-0x14],0x2 --> asigno un 2 a la variable int
+   0x000013a6 <+214>:	mov    DWORD PTR [ebp-0x10],0x1 -->asigno un 1 a la variable int
+
+   -------------------
+   0x000013ad <+221>:	mov    ebx,DWORD PTR [ebp-0x40] -->guardo en ebx la tabla GOT
+   0x000013b0 <+224>:	lea    ecx,[ebp-0x1d] -->leo el puntero de ecx
+   0x000013b3 <+227>:	mov    eax,esp
+   0x000013b5 <+229>:	mov    DWORD PTR [eax],ecx
+   -------------------
+   0x000013b7 <+231>:	call   0x10a0 <strlen@plt> -->calcula la longitud de ecx (Variable de texto 2   )
+   0x000013bc <+236>:	mov    ecx,eax
+   0x000013be <+238>:	xor    eax,eax
+   0x000013c0 <+240>:	cmp    ecx,0x8 --> me aseguro que la variable de [ebp-0x1d] tenga longitud 8
+   0x000013c3 <+243>:	mov    BYTE PTR [ebp-0x41],al 
+   0x000013c6 <+246>:	jae    0x13ee <main+286> -->si mayor que 8 ve a 286
+   -------------------
+   0x000013cc <+252>:	mov    ebx,DWORD PTR [ebp-0x40]
+   0x000013cf <+255>:	mov    eax,DWORD PTR [ebp-0x14]
+   0x000013d2 <+258>:	mov    DWORD PTR [ebp-0x48],eax
+   0x000013d5 <+261>:	lea    ecx,[ebp-0x35]
+   0x000013d8 <+264>:	mov    eax,esp
+   0x000013da <+266>:	mov    DWORD PTR [eax],ecx
+   0x000013dc <+268>:	call   0x10a0 <strlen@plt> --> calculo longitud de epb-0x35
+   0x000013e1 <+273>:	mov    ecx,eax
+   0x000013e3 <+275>:	mov    eax,DWORD PTR [ebp-0x48]
+   0x000013e6 <+278>:	cmp    eax,ecx  --> comparo longitud de epb-0x35 con la la variable qbp-0x14
+   0x000013e8 <+280>:	setb   al --> si ebp-0x14 < long de str de ebp-0x35 pon al a 1
+   0x000013eb <+283>:	mov    BYTE PTR [ebp-0x41],al -->guarda al
+   0x000013ee <+286>:	mov    al,BYTE PTR [ebp-0x41]
+   0x000013f1 <+289>:	test   al,0x1   --> si al = 1
+   0x000013f3 <+291>:	jne    0x13fe <main+302> salta a main+302
+   0x000013f9 <+297>:	jmp    0x144a <main+378> -->si no, sal del bucle
+   0x000013fe <+302>:	mov    ebx,DWORD PTR [ebp-0x40]
+   0x00001401 <+305>:	mov    eax,DWORD PTR [ebp-0x14] --> eax = 2
+   0x00001404 <+308>:	mov    al,BYTE PTR [ebp+eax*1-0x35]
+   0x00001408 <+312>:	mov    BYTE PTR [ebp-0x39],al
+   0x0000140b <+315>:	mov    eax,DWORD PTR [ebp-0x14]
+   0x0000140e <+318>:	mov    al,BYTE PTR [ebp+eax*1-0x34]
+   0x00001412 <+322>:	mov    BYTE PTR [ebp-0x38],al
+   0x00001415 <+325>:	mov    eax,DWORD PTR [ebp-0x14]
+   0x00001418 <+328>:	mov    al,BYTE PTR [ebp+eax*1-0x33]
+   0x0000141c <+332>:	mov    BYTE PTR [ebp-0x37],al
+   0x0000141f <+335>:	lea    eax,[ebp-0x39]
+   0x00001422 <+338>:	mov    DWORD PTR [esp],eax
+   0x00001425 <+341>:	call   0x10d0 <atoi@plt>
+   0x0000142a <+346>:	mov    cl,al
+   0x0000142c <+348>:	mov    eax,DWORD PTR [ebp-0x10]
+   0x0000142f <+351>:	mov    BYTE PTR [ebp+eax*1-0x1d],cl
+   0x00001433 <+355>:	mov    eax,DWORD PTR [ebp-0x14]
+   0x00001436 <+358>:	add    eax,0x3
+   0x00001439 <+361>:	mov    DWORD PTR [ebp-0x14],eax
+   0x0000143c <+364>:	mov    eax,DWORD PTR [ebp-0x10]
+   0x0000143f <+367>:	add    eax,0x1
+   0x00001442 <+370>:	mov    DWORD PTR [ebp-0x10],eax
+   0x00001445 <+373>:	jmp    0x13ad <main+221> -->vuelve para seguir con el bucle
+   -------------------
+   0x0000144a <+378>:	mov    ebx,DWORD PTR [ebp-0x40]
+   0x0000144d <+381>:	mov    eax,DWORD PTR [ebp-0x10]
+   0x00001450 <+384>:	mov    BYTE PTR [ebp+eax*1-0x1d],0x0 --> añadir 0x0 fin string a mystr
+   0x00001455 <+389>:	lea    ecx,[ebp-0x1d]
+   0x00001458 <+392>:	lea    edx,[ebx-0x42cd] -->apunta a delabere
+   0x0000145e <+398>:	mov    eax,esp
+   0x00001460 <+400>:	mov    DWORD PTR [eax+0x4],edx
+   0x00001463 <+403>:	mov    DWORD PTR [eax],ecx
+   0x00001465 <+405>:	call   0x1040 <strcmp@plt> --> compara delabere con mystr
+   0x0000146a <+410>:	cmp    eax,0x0
+   0x0000146d <+413>:	jne    0x1480 <main+432>
+   0x00001473 <+419>:	mov    ebx,DWORD PTR [ebp-0x40]
+   0x00001476 <+422>:	call   0x12a0 <ok>
+   0x0000147b <+427>:	jmp    0x1488 <main+440>
+   0x00001480 <+432>:	mov    ebx,DWORD PTR [ebp-0x40]
+   0x00001483 <+435>:	call   0x1220 <no>
+   0x00001488 <+440>:	xor    eax,eax
+   0x0000148a <+442>:	add    esp,0x54
+   0x0000148d <+445>:	pop    ebx
+   0x0000148e <+446>:	pop    ebp
+   0x0000148f <+447>:	ret
+
+
+function no
+ 0x00001220 <+0>:	push   ebp
+ 0x00001221 <+1>:	mov    ebp,esp
+ 0x00001223 <+3>:	push   ebx
+ 0x00001224 <+4>:	sub    esp,0x14 --> Guardo espacio para las variables
+ 0x00001227 <+7>:	call   0x122c <no+12>
+ 0x0000122c <+12>:	pop    ebx
+ 0x0000122d <+13>:	add    ebx,0x5dd4 --> Guardo la posición de GOT (7000) en ebx
+ 0x00001233 <+19>:	mov    DWORD PTR [ebp-0x8],ebx --> giardo la dirección 7000 en ebp -8
+ 0x00001236 <+22>:	lea    eax,[ebx-0x4ff8] --> cargo la dirección del tosto Nope
+ 0x0000123c <+28>:	mov    DWORD PTR [esp],eax --> Lo guardo en esp
+ 0x0000123f <+31>:	call   0x1080 <puts@plt> --> Print in screen the tex in esp
+ 0x00001244 <+36>:	mov    ebx,DWORD PTR [ebp-0x8] -->recall the GOT address
+ 0x00001247 <+39>:	mov    DWORD PTR [esp],0x1 --> save return value 1
+ 0x0000124e <+46>:	call   0x1090 <exit@plt> --> call exit function sale del programa
+
+(gdb) disassemble ok
+Dump of assembler code for function ok:
+   0x565562a0 <+0>:	push   %ebp
+   0x565562a1 <+1>:	mov    %esp,%ebp
+   0x565562a3 <+3>:	push   %ebx
+   0x565562a4 <+4>:	push   %eax
+   0x565562a5 <+5>:	call   0x565562aa <ok+10>
+   0x565562aa <+10>:	pop    %ebx
+   0x565562ab <+11>:	add    $0x5d56,%ebx
+   0x565562b1 <+17>:	lea    -0x42ef(%ebx),%eax
+   0x565562b7 <+23>:	mov    %eax,(%esp)
+   0x565562ba <+26>:	call   0x56556080 <puts@plt>
+   0x565562bf <+31>:	add    $0x4,%esp
+   0x565562c2 <+34>:	pop    %ebx
+   0x565562c3 <+35>:	pop    %ebp
+   0x565562c4 <+36>:	ret
+
+texto final de mystr delabere
+la calve es 00101108097098101114101
